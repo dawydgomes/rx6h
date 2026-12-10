@@ -1,0 +1,12 @@
+[Unit]
+Description=Ajustes do sistema rx antes do EmulationStation
+After=local-fs.target
+Before=emulationstation.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/rx-update ganchos
+StandardOutput=null
+
+[Install]
+WantedBy=multi-user.target

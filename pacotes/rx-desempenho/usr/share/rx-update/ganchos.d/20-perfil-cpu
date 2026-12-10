@@ -1,0 +1,22 @@
+#!/bin/bash
+# Perfil de CPU (governor) padrão por sistema, lido pelo perfmax do dArkOS via %GOVERNOR%.
+# Só acrescenta a chave "<sistema>.governor" quando ela ainda não existe: escolha feita
+# no menu do EmulationStation nunca é sobrescrita. Roda com o EmulationStation parado.
+set -eu
+CFG="${RX_RAIZ:-}/home/ark/.emulationstation/es_settings.cfg"
+[ -f "$CFG" ] || exit 0
+
+PERFIS="
+psx=performance n64=performance psp=performance nds=performance dreamcast=performance
+saturn=performance segacd=performance sega32x=performance arcade=performance neogeo=performance
+gba=performance snes=performance
+nes=ondemand gb=ondemand gbc=ondemand megadrive=ondemand mastersystem=ondemand
+gamegear=ondemand pcengine=ondemand atari2600=ondemand
+"
+[ -f "$CFG.rx-original" ] || cp -p "$CFG" "$CFG.rx-original"   # cópia antes do primeiro ajuste
+
+for par in $PERFIS; do
+    sistema=${par%%=*}; perfil=${par#*=}
+    grep -q "name=\"$sistema.governor\"" "$CFG" && continue
+    echo "<string name=\"$sistema.governor\" value=\"$perfil\" />" >> "$CFG"
+done

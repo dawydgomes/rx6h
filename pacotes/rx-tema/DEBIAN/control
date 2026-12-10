@@ -1,0 +1,9 @@
+Package: rx-tema
+Version: 0
+Architecture: all
+Maintainer: rx6h
+Section: misc
+Priority: optional
+Description: Tema XMB e animação de boot do RX6H
+ Instala o tema es-theme-xmb na pasta de temas do próprio EmulationStation
+ e a animação de partida (rx6h-bootanim).

@@ -1,0 +1,10 @@
+Package: rx-desempenho
+Version: 0
+Architecture: all
+Maintainer: rx6h
+Section: misc
+Priority: optional
+Description: Perfil de CPU padrão por sistema no RX6H
+ Sistemas pesados (PS1, N64, PSP, DS, GBA, SNES, arcade...) usam "performance";
+ 8 bits e Mega Drive usam "ondemand", que economiza bateria. Só preenche os
+ sistemas em que o usuário ainda não escolheu um perfil no EmulationStation.

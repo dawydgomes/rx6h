@@ -1,0 +1,17 @@
+[Unit]
+Description=Animacao de partida RX6H
+After=local-fs.target
+Before=emulationstation.service
+ConditionPathExists=/usr/local/share/rx6h/boot.mp4
+
+[Service]
+Type=oneshot
+Environment=SDL_VIDEODRIVER=kmsdrm
+Environment=SDL_VIDEO_EGL_DRIVER=libEGL.so
+ExecStart=/usr/bin/timeout 10 /usr/bin/ffplay -autoexit -an -fs -loglevel quiet /usr/local/share/rx6h/boot.mp4
+SuccessExitStatus=124
+TimeoutStartSec=15
+StandardOutput=null
+
+[Install]
+WantedBy=multi-user.target

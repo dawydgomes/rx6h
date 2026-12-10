@@ -1,0 +1,5 @@
+# Modem 3G Olivetti (0b3c:c00a): desliga as interfaces do modem e deixa só o leitor de microSD.
+# A interface de armazenamento é a classe 08 (Mass Storage); as demais (classe ff) são o modem.
+# Instalar:  sudo cp 80-modem-so-leitor-sd.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+# Depois reconecte o modem. Para desfazer, apague o arquivo de /etc/udev/rules.d/ e reconecte.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTRS{idVendor}=="0b3c", ATTRS{idProduct}=="c00a", ATTR{bInterfaceClass}!="08", ATTR{authorized}="0"

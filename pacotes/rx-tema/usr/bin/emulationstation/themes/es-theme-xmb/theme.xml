@@ -1,0 +1,396 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  XMB - tema inspirado na CrossMediaBar do PSP
+  Feito para RX6H / RK3326, 640x480, EmulationStation-fcamod 2.13
+
+  A geometria toda assume 640x480. Os dois numeros que mais mexem no
+  resultado estao marcados com AJUSTE: se o carrossel sair do lugar no
+  aparelho, mexa neles primeiro.
+-->
+<!-- defaultView=grid: a lista de jogos abre direto na fileira de capas,
+     sem precisar mexer em UI Settings. Para voltar a lista de texto, troque
+     por "detailed" aqui, ou mude Gamelist View Style no menu do ES. -->
+<theme defaultView="grid">
+  <formatVersion>7</formatVersion>
+
+  <!-- ===================================================== relogio/bateria -->
+  <view name="screen">
+
+    <text name="clock">
+      <pos>0.735 0.035</pos>
+      <size>0.17 0.055</size>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.040</fontSize>
+      <color>FFFFFFCC</color>
+      <backgroundColor>00000000</backgroundColor>
+      <!-- Em <text> a propriedade e 'alignment'. 'horizontalAlignment' e
+           de <image> e e ignorada aqui - foi o que desalinhou na v1. -->
+      <alignment>right</alignment>
+      <zIndex>70</zIndex>
+    </text>
+
+    <batteryIndicator name="batteryIndicator">
+      <pos>0.915 0.038</pos>
+      <size>0.062 0.048</size>
+      <color>FFFFFFBE</color>
+      <zIndex>70</zIndex>
+    </batteryIndicator>
+
+  </view>
+
+  <!-- ====================================================== tela de sistemas -->
+  <view name="system">
+
+    <image name="staticBackground">
+      <pos>0 0</pos>
+      <size>1 1</size>
+      <path>./colors/bg-blue.png</path>
+      <zIndex>0</zIndex>
+    </image>
+
+    <!-- O logo do carrossel. reflexion da o brilho espelhado do XMB. -->
+    <image name="logo">
+      <path>./art/${system.theme}.png</path>
+      <reflexion>0.18 0.0</reflexion>
+      <reflexionOnFrame>false</reflexionOnFrame>
+      <linearSmooth>true</linearSmooth>
+    </image>
+
+    <!-- Fallback para sistema sem PNG em ./art: mostra o nome. -->
+    <text name="logoText">
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.042</fontSize>
+      <color>FFFFFFE6</color>
+      <forceUppercase>true</forceUppercase>
+      <horizontalAlignment>center</horizontalAlignment>
+    </text>
+
+    <carousel name="systemcarousel">
+      <type>horizontal</type>
+      <!-- AJUSTE 1: pos.x + size.x/2 = onde o item selecionado fica.
+           -0.40 + 1.40/2 = 0.30, ou seja a 30% da largura, como no XMB.
+           Para centralizar à moda ES, use pos 0 0.175 e size 1 0.27. -->
+      <pos>-0.40 0.175</pos>
+      <size>1.40 0.27</size>
+      <origin>0 0</origin>
+      <color>00000000</color>
+      <colorEnd>00000000</colorEnd>
+      <!-- AJUSTE 2: size.x / maxLogoCount = distancia entre icones.
+           1.40/7 = 0.20 = 128 px em 640. -->
+      <maxLogoCount>7</maxLogoCount>
+      <logoSize>0.17 0.21</logoSize>
+      <logoScale>1.22</logoScale>
+      <logoAlignment>center</logoAlignment>
+      <zIndex>40</zIndex>
+    </carousel>
+
+    <text name="systemInfo">
+      <pos>0.085 0.505</pos>
+      <size>0.55 0.045</size>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.030</fontSize>
+      <color>FFFFFF99</color>
+      <backgroundColor>00000000</backgroundColor>
+      <alignment>left</alignment>
+      <forceUppercase>true</forceUppercase>
+      <zIndex>50</zIndex>
+    </text>
+
+    <!-- Centralizado e um ponto menor: ancorado a esquerda em 0.085 sobrava
+         so 586 px e a ajuda em portugues ("ESCOLHER") era cortada na borda. -->
+    <helpsystem name="help">
+      <pos>0.5 0.955</pos>
+      <origin>0.5 0.5</origin>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.023</fontSize>
+      <textColor>FFFFFF88</textColor>
+      <iconColor>FFFFFF88</iconColor>
+    </helpsystem>
+
+  </view>
+
+  <!-- ======================================================= lista de jogos -->
+  <view name="basic, detailed, video">
+
+    <image name="background" extra="true">
+      <pos>0 0</pos>
+      <size>1 1</size>
+      <path>./colors/bg-blue.png</path>
+      <zIndex>0</zIndex>
+    </image>
+
+    <!-- Mesma posicao do icone selecionado no carrossel: entrando num
+         sistema, o icone fica parado e a lista desce. E o pulo do gato
+         para parecer XMB de verdade. -->
+    <image name="logo">
+      <pos>0.30 0.31</pos>
+      <origin>0.5 0.5</origin>
+      <maxSize>0.207 0.256</maxSize>
+      <path>./art/${system.theme}.png</path>
+      <reflexion>0.18 0.0</reflexion>
+      <reflexionOnFrame>false</reflexionOnFrame>
+      <linearSmooth>true</linearSmooth>
+      <zIndex>40</zIndex>
+    </image>
+
+    <textlist name="gamelist">
+      <pos>0.085 0.475</pos>
+      <size>0.58 0.47</size>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.044</fontSize>
+      <lineSpacing>1.35</lineSpacing>
+      <horizontalMargin>0.025</horizontalMargin>
+      <alignment>left</alignment>
+      <forceUppercase>false</forceUppercase>
+      <primaryColor>FFFFFFDD</primaryColor>
+      <secondaryColor>FFFFFFA8</secondaryColor>
+      <selectedColor>FFFFFFFF</selectedColor>
+      <selectorImagePath>./assets/selector.png</selectorImagePath>
+      <selectorImageTile>false</selectorImageTile>
+      <selectorHeight>0.062</selectorHeight>
+      <selectorOffsetY>0</selectorOffsetY>
+      <selectorColor>FFFFFFFF</selectorColor>
+      <zIndex>50</zIndex>
+    </textlist>
+
+    <!-- Centralizado e um ponto menor: ancorado a esquerda em 0.085 sobrava
+         so 586 px e a ajuda em portugues ("ESCOLHER") era cortada na borda. -->
+    <helpsystem name="help">
+      <pos>0.5 0.955</pos>
+      <origin>0.5 0.5</origin>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.023</fontSize>
+      <textColor>FFFFFF88</textColor>
+      <iconColor>FFFFFF88</iconColor>
+    </helpsystem>
+
+  </view>
+
+  <!-- ======================================== arte e ficha, so em detailed -->
+  <view name="detailed, video">
+
+    <image name="md_image">
+      <pos>0.70 0.50</pos>
+      <origin>0 0.5</origin>
+      <maxSize>0.27 0.34</maxSize>
+      <linearSmooth>true</linearSmooth>
+      <zIndex>45</zIndex>
+    </image>
+
+    <text name="md_developer">
+      <pos>0.70 0.825</pos>
+      <size>0.27 0.04</size>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.029</fontSize>
+      <color>FFFFFFAA</color>
+      <backgroundColor>00000000</backgroundColor>
+      <zIndex>45</zIndex>
+    </text>
+
+    <text name="md_releasedate">
+      <pos>0.70 0.868</pos>
+      <size>0.27 0.04</size>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.029</fontSize>
+      <color>FFFFFFAA</color>
+      <backgroundColor>00000000</backgroundColor>
+      <zIndex>45</zIndex>
+    </text>
+
+    <!-- Em 640x480 nao sobra espaco para o resto da ficha. Tudo que fica
+         abaixo sai de cena: posicao fora da tela E cor transparente, para
+         nao depender de so um dos dois funcionar. -->
+    <text name="md_lbl_rating">      <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_releasedate"> <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_developer">   <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_publisher">   <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_genre">       <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_players">     <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_lastplayed">  <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_playcount">   <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_publisher">       <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_genre">           <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_players">         <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_playcount">       <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_description">     <pos>2 2</pos><color>00000000</color></text>
+    <datetime name="md_lastplayed">  <pos>2 2</pos><color>00000000</color></datetime>
+    <rating name="md_rating">        <pos>2 2</pos><color>00000000</color></rating>
+
+  </view>
+
+  <view name="video">
+    <video name="md_video">
+      <pos>0.70 0.50</pos>
+      <origin>0 0.5</origin>
+      <maxSize>0.27 0.34</maxSize>
+      <delay>1.5</delay>
+      <zIndex>46</zIndex>
+    </video>
+  </view>
+
+  <!-- ======================================= fileira de capas (estilo PS3/4) -->
+  <view name="grid">
+
+    <image name="background" extra="true">
+      <pos>0 0</pos>
+      <size>1 1</size>
+      <path>./colors/bg-blue.png</path>
+      <zIndex>0</zIndex>
+    </image>
+
+    <!-- Aqui o logo sobe para o canto: a fileira de capas ocupa o meio da
+         tela, entao ele nao pode ficar na posicao do carrossel. -->
+    <image name="logo">
+      <pos>0.055 0.062</pos>
+      <origin>0 0</origin>
+      <maxSize>0.115 0.125</maxSize>
+      <path>./art/${system.theme}.png</path>
+      <linearSmooth>true</linearSmooth>
+      <zIndex>40</zIndex>
+    </image>
+
+    <text name="md_name">
+      <pos>0.06 0.218</pos>
+      <size>0.88 0.068</size>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.046</fontSize>
+      <color>FFFFFFFF</color>
+      <backgroundColor>00000000</backgroundColor>
+      <alignment>center</alignment>
+      <zIndex>50</zIndex>
+    </text>
+
+    <imagegrid name="gamegrid">
+      <pos>0.06 0.315</pos>
+      <size>0.88 0.45</size>
+      <!-- Margem folgada: a capa selecionada cresce para fora da celula e
+           com 0.010 ela encostava na vizinha nas artes 4:3 do SNES/NES. -->
+      <margin>0.022 0.014</margin>
+      <padding>0.02 0.02 0.02 0.02</padding>
+      <!-- AJUSTE 3: colunas da fileira. 3 da capas de ~188 px, que e o que
+           da para enxergar numa tela de 3,5". "4 1" ou "5 1" mostram mais
+           capas, menores. A altura (1) sempre fica em 1 para ser fileira. -->
+      <autoLayout>3 1</autoLayout>
+      <autoLayoutSelectedZoom>1.32</autoLayoutSelectedZoom>
+      <animateSelection>false</animateSelection>
+      <scrollDirection>horizontal</scrollDirection>
+      <centerSelection>true</centerSelection>
+      <scrollLoop>true</scrollLoop>
+      <zIndex>45</zIndex>
+    </imagegrid>
+
+    <gridtile name="default">
+      <backgroundColor>FFFFFF00</backgroundColor>
+      <backgroundCornerSize>9 9</backgroundCornerSize>
+      <selectionMode>image</selectionMode>
+      <padding>6 6</padding>
+      <imageColor>FFFFFF7A</imageColor>
+      <reflexion>0.22 0.0</reflexion>
+    </gridtile>
+
+    <gridtile name="selected">
+      <backgroundColor>FFFFFF00</backgroundColor>
+      <imageColor>FFFFFFFF</imageColor>
+    </gridtile>
+
+    <!-- Legenda no tile: rede de seguranca para jogo sem capa. O GBA tem
+         arte para 35 dos 168 jogos; sem a legenda o tile vazio nao diz nada. -->
+    <text name="gridtile">
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.021</fontSize>
+      <color>FFFFFF9A</color>
+      <backgroundColor>00000000</backgroundColor>
+      <alignment>center</alignment>
+      <size>1 0.22</size>
+    </text>
+
+    <!-- A legenda do tile selecionado some: o titulo grande acima ja diz
+         qual e o jogo, e os dois juntos ficavam repetidos na tela. -->
+    <text name="gridtile_selected">
+      <color>00000000</color>
+    </text>
+
+    <!-- Na fileira de capas so o titulo aparece, como no PS4. O resto sai. -->
+    <text name="md_lbl_rating">      <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_releasedate"> <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_developer">   <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_publisher">   <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_genre">       <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_players">     <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_lastplayed">  <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_lbl_playcount">   <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_developer">       <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_publisher">       <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_genre">           <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_players">         <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_playcount">       <pos>2 2</pos><color>00000000</color></text>
+    <text name="md_description">     <pos>2 2</pos><color>00000000</color></text>
+    <datetime name="md_releasedate"> <pos>2 2</pos><color>00000000</color></datetime>
+    <datetime name="md_lastplayed">  <pos>2 2</pos><color>00000000</color></datetime>
+    <rating name="md_rating">        <pos>2 2</pos><color>00000000</color></rating>
+
+    <helpsystem name="help">
+      <pos>0.5 0.955</pos>
+      <origin>0.5 0.5</origin>
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.023</fontSize>
+      <textColor>FFFFFF88</textColor>
+      <iconColor>FFFFFF88</iconColor>
+    </helpsystem>
+
+  </view>
+
+  <!-- ================================================================ menu -->
+  <view name="menu">
+
+    <menuBackground name="menubg">
+      <color>0B1C33F2</color>
+      <centerColor>0B1C33F2</centerColor>
+      <cornerSize>24 24</cornerSize>
+    </menuBackground>
+
+    <menuText name="menutitle">
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.046</fontSize>
+      <color>FFFFFFFF</color>
+    </menuText>
+
+    <menuText name="menutext">
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.038</fontSize>
+      <color>D8E4F2</color>
+      <selectedColor>FFFFFFFF</selectedColor>
+      <selectorColor>2E6FB5</selectorColor>
+      <selectorColorEnd>12406E</selectorColorEnd>
+      <separatorColor>1C3A5C</separatorColor>
+    </menuText>
+
+    <menuTextSmall name="menutextsmall">
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.028</fontSize>
+      <color>B8C8DC</color>
+    </menuTextSmall>
+
+    <menuText name="menufooter">
+      <fontPath>./assets/SST.ttf</fontPath>
+      <fontSize>0.024</fontSize>
+      <color>8FA3BC</color>
+    </menuText>
+
+  </view>
+
+  <!-- ====================================================== seletor de cor -->
+  <variables>
+    <colorSubsetName>Cor do fundo</colorSubsetName>
+  </variables>
+
+  <subset name="colorset" displayName="${colorSubsetName}">
+    <include name="Azul PSP"/>
+    <include name="Verde">./colors/green.xml</include>
+    <include name="Roxo">./colors/purple.xml</include>
+    <include name="Ambar">./colors/amber.xml</include>
+    <include name="Vermelho">./colors/red.xml</include>
+    <include name="Grafite">./colors/graphite.xml</include>
+  </subset>
+
+</theme>

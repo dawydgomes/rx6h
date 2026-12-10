@@ -1,0 +1,219 @@
+#!/bin/bash
+# rx-update — atualiza o sistema do RX6H sem formatar.
+#
+# Uma atualização é um arquivo .rxu (tar) com:
+#   manifesto           formato=1 e versao=AAAA.MM.DD[.N]
+#   SHA256SUMS          checksum do manifesto e de cada .deb
+#   SHA256SUMS.sig      assinatura do SHA256SUMS (chave em /usr/share/rx-update/chave.gpg)
+#   pacotes/*.deb       só pacotes "rx-*" (nunca mexe nos pacotes do dArkOS)
+#
+# Uso: rx-update status | verificar | baixar | aplicar [arquivo.rxu] [--forcar] | voltar | ganchos
+
+set -uo pipefail
+
+RAIZ="${RX_RAIZ:-}"                     # os testes e a instalação pelo PC usam outra raiz
+ESTADO="$RAIZ/var/lib/rx-update"
+LOG="$RAIZ/var/log/rx-update.log"
+CHAVE="$RAIZ/usr/share/rx-update/chave.gpg"
+GANCHOS="$RAIZ/usr/share/rx-update/ganchos.d"
+CONF="$RAIZ/etc/rx-update.conf"
+PASTAS_UPDATE=("$RAIZ/roms/update" "$RAIZ/roms2/update")
+read -ra DPKG_OPCOES <<< "${RX_DPKG_OPCOES:-}"
+read -ra DPKGQ_OPCOES <<< "${RX_DPKGQ_OPCOES:-}"
+
+msg()  { echo "$*"; echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null || true; }
+erro() { echo "ERRO: $*" >&2; echo "$(date '+%F %T') ERRO: $*" >> "$LOG" 2>/dev/null; exit 1; }
+
+dpkg_()       { dpkg "${DPKG_OPCOES[@]}" "$@"; }
+versao_pkg()  { dpkg-query "${DPKGQ_OPCOES[@]}" -W -f='${db:Status-Abbrev}|${Version}' "$1" 2>/dev/null \
+                  | awk -F'|' '$1 ~ /^ii/ {print $2}'; }
+versao_atual(){ cat "$ESTADO/versao" 2>/dev/null || echo "nenhuma"; }
+mais_nova()   { [ "$2" = "nenhuma" ] || dpkg --compare-versions "$1" gt "$2"; }
+campo()       { sed -n "s/^$2=//p" "$1" | head -n1; }
+conf()        { [ -f "$CONF" ] && campo "$CONF" "$1"; }
+
+# Versão gravada no manifesto de um .rxu (sem validar nada).
+versao_de() {
+    local tmp v; tmp=$(mktemp -d) || return 1
+    tar -xf "$1" -C "$tmp" manifesto 2>/dev/null && v=$(campo "$tmp/manifesto" versao)
+    rm -rf "$tmp"; [ -n "${v:-}" ] && echo "$v"
+}
+
+# Lista "versao<TAB>arquivo" de cada .rxu encontrado nas pastas de update.
+listar_atualizacoes() {
+    local pasta arq v
+    for pasta in "${PASTAS_UPDATE[@]}"; do
+        for arq in "$pasta"/*.rxu; do
+            [ -f "$arq" ] || continue
+            v=$(versao_de "$arq") && printf '%s\t%s\n' "$v" "$arq"
+        done
+    done | sort -V
+}
+
+# Extrai e valida um .rxu em $2 (pasta vazia). Ecoa a versão.
+validar() {
+    local arq="$1" dir="$2" deb pkg v
+    tar -xf "$arq" -C "$dir" || erro "não consegui abrir $(basename "$arq")"
+    if [ -f "$CHAVE" ]; then
+        [ -f "$dir/SHA256SUMS.sig" ] || erro "atualização sem assinatura (recusada)"
+        gpgv --keyring "$CHAVE" "$dir/SHA256SUMS.sig" "$dir/SHA256SUMS" >/dev/null 2>&1 \
+            || erro "assinatura inválida: arquivo não veio do PC do projeto ou foi alterado"
+    fi                                   # sem chave instalada = primeira instalação (antes da assinatura)
+    [ "$(campo "$dir/manifesto" formato 2>/dev/null)" = "1" ] || erro "manifesto ausente ou formato desconhecido"
+    v=$(campo "$dir/manifesto" versao)
+    [ -n "$v" ] || erro "manifesto sem versão"
+    (cd "$dir" && sha256sum --quiet -c SHA256SUMS) >/dev/null 2>&1 || erro "checksum não confere: arquivo corrompido"
+    if [ -f "$CHAVE" ]; then
+        grep -q "  manifesto\$" "$dir/SHA256SUMS" || erro "manifesto fora do SHA256SUMS"
+    fi
+    for deb in "$dir"/pacotes/*.deb; do
+        [ -f "$deb" ] || erro "atualização sem pacotes"
+        grep -q "  pacotes/$(basename "$deb")\$" "$dir/SHA256SUMS" || erro "$(basename "$deb") fora do SHA256SUMS"
+        pkg=$(dpkg-deb -f "$deb" Package) || erro "$(basename "$deb") não é um .deb válido"
+        [[ "$pkg" == rx-* ]] || erro "pacote $pkg não é do sistema rx (recusado)"
+    done
+    echo "$v"
+}
+
+# Volta os pacotes ao estado gravado em $ESTADO/restauracao.
+restaurar() {
+    local pkg ver ok=0
+    [ -f "$ESTADO/restauracao/pacotes" ] || { msg "Não há ponto de restauração."; return 1; }
+    while read -r pkg ver; do
+        if [ "$ver" = "-" ]; then
+            dpkg_ --purge "$pkg" >> "$LOG" 2>&1 || ok=1
+        elif [ -f "$ESTADO/cache/${pkg}_${ver}.deb" ]; then
+            dpkg_ -i "$ESTADO/cache/${pkg}_${ver}.deb" >> "$LOG" 2>&1 || ok=1
+        else
+            msg "Sem cópia de $pkg $ver no cache"; ok=1
+        fi
+    done < "$ESTADO/restauracao/pacotes"
+    return $ok
+}
+
+cmd_status() {
+    echo "Versão do sistema rx: $(versao_atual)"
+    dpkg-query "${DPKGQ_OPCOES[@]}" -W -f='  ${Package} ${Version}\n' 'rx-*' 2>/dev/null
+    [ -f "$ESTADO/restauracao/versao" ] && echo "Dá para voltar para: $(cat "$ESTADO/restauracao/versao")"
+    return 0
+}
+
+cmd_verificar() {
+    local atual v arq achou=1
+    atual=$(versao_atual)
+    while IFS=$'\t' read -r v arq; do
+        mais_nova "$v" "$atual" && { echo "Nova: $v ($(basename "$arq"))"; achou=0; }
+    done < <(listar_atualizacoes)
+    [ $achou -eq 0 ] || echo "Nenhuma atualização nova (instalada: $atual)."
+    return $achou
+}
+
+# Baixa a última versão publicada para a pasta de update. A segurança vem da assinatura,
+# conferida no aplicar; por isso, se o relógio do aparelho estiver errado e o HTTPS
+# recusar o certificado, tenta de novo sem conferir o certificado.
+cmd_baixar() {
+    local url repo destino tmp v rc
+    url="${RX_URL:-}"
+    if [ -z "$url" ]; then
+        repo=$(conf REPO) || true
+        [ -n "$repo" ] || erro "repositório não configurado em $CONF"
+        url="https://github.com/$repo/releases/latest/download/rx-ultima.rxu"
+    fi
+    command -v timedatectl >/dev/null && [ -z "$RAIZ" ] && timedatectl set-ntp 1 >/dev/null 2>&1
+    destino="${PASTAS_UPDATE[0]}"
+    mkdir -p "$destino" || erro "não consegui criar $destino"
+    tmp="$destino/.baixando.rxu"
+    curl -fsSL --retry 2 --connect-timeout 15 -o "$tmp" "$url"; rc=$?
+    case $rc in 35|51|58|60|77) curl -fsSLk --retry 2 --connect-timeout 15 -o "$tmp" "$url"; rc=$? ;; esac
+    [ $rc -eq 0 ] || { rm -f "$tmp"; erro "não consegui baixar (sem internet? código $rc)"; }
+    v=$(versao_de "$tmp") || { rm -f "$tmp"; erro "o arquivo baixado não é uma atualização válida"; }
+    if ! mais_nova "$v" "$(versao_atual)"; then
+        rm -f "$tmp"; echo "Você já está na versão mais nova ($(versao_atual))."; return 1
+    fi
+    mv -f "$tmp" "$destino/rx-$v.rxu"
+    msg "Baixada a versão $v."
+}
+
+cmd_aplicar() {
+    local arq="" forcar=0 a
+    for a in "$@"; do [ "$a" = "--forcar" ] && forcar=1 || arq="$a"; done
+    [ -n "$arq" ] || arq=$(listar_atualizacoes | tail -n1 | cut -f2)
+    [ -n "$arq" ] && [ -f "$arq" ] || erro "nenhuma atualização encontrada em ${PASTAS_UPDATE[*]}"
+
+    tmp=$(mktemp -d "$ESTADO/tmp.XXXXXX") || erro "sem espaço em $ESTADO"
+    trap 'rm -rf "${tmp:-}"' EXIT   # global: o trap roda depois que a função já saiu
+    local v; v=$(validar "$arq" "$tmp") || exit 1
+    local atual; atual=$(versao_atual)
+    if ! mais_nova "$v" "$atual" && [ $forcar -eq 0 ]; then
+        msg "Versão $v não é mais nova que a instalada ($atual). Use --forcar para reinstalar."
+        return 1
+    fi
+
+    msg "Instalando $v (atual: $atual)..."
+    # Ponto de restauração: versão de cada pacote antes da troca ("-" = não estava instalado).
+    rm -rf "$ESTADO/restauracao"; mkdir -p "$ESTADO/restauracao"
+    local deb pkg
+    for deb in "$tmp"/pacotes/*.deb; do
+        pkg=$(dpkg-deb -f "$deb" Package)
+        echo "$pkg $(versao_pkg "$pkg" | grep . || echo -)" >> "$ESTADO/restauracao/pacotes"
+    done
+    echo "$atual" > "$ESTADO/restauracao/versao"
+
+    if ! dpkg_ -i "$tmp"/pacotes/*.deb >> "$LOG" 2>&1; then
+        msg "Falhou ao instalar $v. Voltando ao estado anterior..."
+        if restaurar; then msg "Sistema voltou para $atual."; else msg "ATENÇÃO: a volta não foi completa, veja $LOG"; fi
+        exit 1
+    fi
+
+    for deb in "$tmp"/pacotes/*.deb; do
+        cp -f "$deb" "$ESTADO/cache/$(dpkg-deb -f "$deb" Package)_$(dpkg-deb -f "$deb" Version).deb"
+    done
+    echo "$v" > "$ESTADO/versao"
+    touch "$ESTADO/ganchos-pendentes"
+    # Só arquiva o que veio das pastas de update; arquivo passado à mão fica onde está.
+    local pasta origem; origem=$(cd "$(dirname "$arq")" && pwd)
+    for pasta in "${PASTAS_UPDATE[@]}"; do
+        if [ -d "$pasta" ] && [ "$origem" = "$(cd "$pasta" && pwd)" ]; then
+            mkdir -p "$pasta/aplicadas" && mv -f "$arq" "$pasta/aplicadas/"
+        fi
+    done
+    msg "Atualizado para $v."
+}
+
+cmd_voltar() {
+    [ -f "$ESTADO/restauracao/versao" ] || erro "não há versão anterior para voltar"
+    local anterior; anterior=$(cat "$ESTADO/restauracao/versao")
+    msg "Voltando para $anterior..."
+    restaurar || erro "a volta não foi completa, veja $LOG"
+    if [ "$anterior" = "nenhuma" ]; then rm -f "$ESTADO/versao"; else echo "$anterior" > "$ESTADO/versao"; fi
+    rm -rf "$ESTADO/restauracao"
+    touch "$ESTADO/ganchos-pendentes"
+    msg "Sistema voltou para $anterior."
+}
+
+# Roda os ajustes dos pacotes (ganchos.d) com o EmulationStation parado: no boot,
+# antes dele abrir (rx-ganchos.service), e ao sair do menu depois de atualizar.
+# Cada gancho tem que poder rodar várias vezes sem estragar nada.
+cmd_ganchos() {
+    local g falhou=0
+    for g in "$GANCHOS"/*; do
+        [ -x "$g" ] || continue
+        RX_RAIZ="$RAIZ" "$g" >> "$LOG" 2>&1 || { msg "Ajuste $(basename "$g") falhou"; falhou=1; }
+    done
+    rm -f "$ESTADO/ganchos-pendentes"
+    return $falhou
+}
+
+mkdir -p "$ESTADO/cache" "$(dirname "$LOG")" || erro "sem permissão em $ESTADO (rode como root)"
+exec 9> "$ESTADO/lock"
+flock -n 9 || erro "outra atualização já está em andamento"
+
+case "${1:-status}" in
+    status)    cmd_status ;;
+    verificar) cmd_verificar ;;
+    baixar)    cmd_baixar ;;
+    aplicar)   shift; cmd_aplicar "$@" ;;
+    voltar)    cmd_voltar ;;
+    ganchos)   cmd_ganchos ;;
+    *)         echo "Uso: rx-update status | verificar | baixar | aplicar [arquivo.rxu] [--forcar] | voltar | ganchos"; exit 2 ;;
+esac

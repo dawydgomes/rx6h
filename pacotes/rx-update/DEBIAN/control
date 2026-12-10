@@ -1,0 +1,9 @@
+Package: rx-update
+Version: 0
+Architecture: all
+Maintainer: rx6h
+Section: admin
+Priority: optional
+Description: Atualizador do sistema RX6H sem formatar
+ Instala arquivos .rxu colocados em /roms/update, com checksum,
+ ponto de restauração e volta automática em caso de falha.
