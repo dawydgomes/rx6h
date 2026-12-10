@@ -1,0 +1,48 @@
+#!/bin/bash
+# Filtro automático por sistema: o RetroArch carrega config/<núcleo>/<pasta do jogo>.glslp.
+# Os arquivos criados aqui levam a marca "# rx-filtros"; arquivo sem a marca é do usuário
+# e nunca é tocado. Com o filtro desligado (Opções › Filtros-de-Tela), só os nossos saem.
+set -eu
+RA="${RX_RAIZ:-}/home/ark/.config/retroarch"
+DESLIGADO="${RX_RAIZ:-}/home/ark/.config/rx/filtros-desligados"
+SH=/home/ark/.config/retroarch/shaders/shaders_glsl     # caminho dentro do aparelho
+MARCA="# rx-filtros"
+[ -d "$RA" ] || exit 0
+DONO=$(stat -c %u:%g "$RA")
+
+LCD="$SH/handheld/zfast-lcd.glslp"
+CRT="$SH/crt/zfast-crt.glslp"
+# filtro|pastas de jogos|núcleos (nome que o RetroArch usa na pasta config/)
+REGRAS="
+$LCD|gb gbc|Gambatte;SameBoy;TGB Dual;mGBA
+$LCD|gba|mGBA;VBA-M;VBA Next;gpSP
+$LCD|gamegear|Genesis Plus GX;Gearsystem;SMS Plus GX;PicoDrive
+$LCD|ngp ngpc|Beetle NeoPop;RACE
+$LCD|wonderswan wonderswancolor|Beetle WonderSwan
+$CRT|nes famicom|Nestopia;FCEUmm;QuickNES
+$CRT|snes sfc|Snes9x;Snes9x 2005;Snes9x 2010;ChimeraSNES
+$CRT|megadrive genesis mastersystem segacd|Genesis Plus GX;PicoDrive;Gearsystem;SMS Plus GX
+$CRT|sega32x|PicoDrive
+$CRT|pcengine|Beetle PCE Fast
+$CRT|atari2600|Stella 2014
+"
+
+nosso() { [ -f "$1" ] && head -n1 "$1" | grep -qx "$MARCA"; }
+
+while IFS='|' read -r filtro pastas nucleos; do
+    [ -n "$filtro" ] || continue
+    IFS=';' read -ra lista <<< "$nucleos"
+    for nucleo in "${lista[@]}"; do
+        for pasta in $pastas; do
+            arq="$RA/config/$nucleo/$pasta.glslp"
+            if [ -f "$DESLIGADO" ]; then
+                nosso "$arq" && rm -f "$arq"
+                continue
+            fi
+            [ -e "$arq" ] && ! nosso "$arq" && continue          # filtro do usuário: não mexe
+            mkdir -p "$RA/config/$nucleo"
+            printf '%s\n#reference "%s"\n' "$MARCA" "$filtro" > "$arq"
+            chown "$DONO" "$RA/config/$nucleo" "$arq" 2>/dev/null || true
+        done
+    done
+done <<< "$REGRAS"

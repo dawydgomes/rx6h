@@ -10,6 +10,8 @@ Camada própria sobre o dArkOS (imagem RG351MP, repositório christianhaitian/dA
 | `rx-update` | Atualizador (`/usr/local/bin/rx-update`), atalho **Opções › Atualizar-Sistema**, chave pública e o serviço `rx-ganchos` |
 | `rx-tema` | Tema **XMB** em `/usr/bin/emulationstation/themes/` e a animação de boot (`rx6h-bootanim`) |
 | `rx-desempenho` | Perfil de CPU padrão por sistema: `performance` nos pesados, `ondemand` nos de 8 bits; nunca sobrescreve escolha feita no menu |
+| `rx-filtros` | Grade de LCD (`zfast-lcd`) nos portáteis e linhas de TV (`zfast-crt`) nos de mesa, por núcleo e pasta; liga/desliga em **Opções › Filtros-de-Tela**; filtro salvo pelo usuário nunca é tocado |
+| `rx-continuar` | Save automático do RetroArch ao sair/abrir e EmulationStation abrindo em "Jogados recentemente"; aplicado uma vez só |
 
 ## Estrutura
 
@@ -48,3 +50,4 @@ gh release create v2026.12.10.2 dist/rx-2026.12.10.2.rxu dist/rx-ultima.rxu
 
 - Confirmar no aparelho que o EmulationStation lista o tema da pasta dele; depois apagar a cópia antiga em `/roms/themes/es-theme-xmb`.
 - Confirmar que as chaves `<sistema>.governor` são as que o menu do EmulationStation usa.
+- Confirmar no aparelho que `StartupSystem=recent` abre na lista de jogados recentemente.

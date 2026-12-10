@@ -1,0 +1,10 @@
+Package: rx-continuar
+Version: 0
+Architecture: all
+Maintainer: rx6h
+Section: misc
+Priority: optional
+Description: Continuar de onde parou no RX6H
+ Liga o save automático do RetroArch (salva ao sair, carrega ao abrir) e faz
+ o EmulationStation abrir na lista "Jogados recentemente", com o último jogo
+ no topo. Aplica uma vez só: o que o usuário mudar depois é mantido.

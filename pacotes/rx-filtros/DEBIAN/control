@@ -1,0 +1,11 @@
+Package: rx-filtros
+Version: 0
+Architecture: all
+Maintainer: rx6h
+Section: misc
+Priority: optional
+Description: Filtros de tela automáticos por sistema no RX6H
+ Grade de LCD (zfast-lcd) nos portáteis (GB, GBC, GBA, Game Gear, Neo Geo
+ Pocket, WonderSwan) e linhas de TV (zfast-crt) nos de mesa (NES, SNES,
+ Mega Drive, Master System, PC Engine, Atari 2600). Liga e desliga em
+ Opções › Filtros-de-Tela. Nunca mexe em filtro salvo pelo usuário.

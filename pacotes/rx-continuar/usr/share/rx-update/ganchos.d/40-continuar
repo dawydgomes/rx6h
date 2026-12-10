@@ -1,0 +1,44 @@
+#!/bin/bash
+# "Continuar de onde parou": ligar o aparelho → lista de jogados recentemente → A → volta
+# no ponto exato (save automático do RetroArch). Roda uma vez só; depois disso, qualquer
+# mudança feita pelo usuário nos menus fica valendo. Precisa do EmulationStation parado.
+set -eu
+R="${RX_RAIZ:-}"
+FEITO="$R/var/lib/rx-update/feito-40-continuar"
+ES="$R/home/ark/.emulationstation/es_settings.cfg"
+[ -f "$FEITO" ] && exit 0
+
+# RetroArch (64 e 32 bits): salva o estado ao sair do jogo e carrega ao abrir.
+for cfg in "$R/home/ark/.config/retroarch/retroarch.cfg" "$R/home/ark/.config/retroarch32/retroarch.cfg"; do
+    [ -f "$cfg" ] || continue
+    [ -f "$cfg.rx-original" ] || cp -p "$cfg" "$cfg.rx-original"
+    for chave in savestate_auto_save savestate_auto_load; do
+        if grep -q "^$chave = " "$cfg"; then
+            sed -i "s/^$chave = .*/$chave = \"true\"/" "$cfg"
+        else
+            echo "$chave = \"true\"" >> "$cfg"
+        fi
+    done
+done
+
+# EmulationStation: coleção "recent" ligada e aberta direto na lista ao iniciar.
+if [ -f "$ES" ]; then
+    [ -f "$ES.rx-original" ] || cp -p "$ES" "$ES.rx-original"
+    linha=$(grep -o 'name="CollectionSystemsAuto" value="[^"]*"' "$ES" || true)
+    if [ -z "$linha" ]; then
+        echo '<string name="CollectionSystemsAuto" value="recent" />' >> "$ES"
+    else
+        atual=${linha#*value=\"}; atual=${atual%\"}
+        if ! tr ',' '\n' <<< "$atual" | grep -qx recent; then
+            novo=${atual:+$atual,}recent
+            sed -i "s/name=\"CollectionSystemsAuto\" value=\"[^\"]*\"/name=\"CollectionSystemsAuto\" value=\"$novo\"/" "$ES"
+        fi
+    fi
+    grep -q 'name="StartupSystem" value="[^"]' "$ES" || {
+        sed -i '/name="StartupSystem"/d' "$ES"
+        echo '<string name="StartupSystem" value="recent" />' >> "$ES"
+    }
+    grep -q 'name="StartupOnGameList"' "$ES" || echo '<bool name="StartupOnGameList" value="true" />' >> "$ES"
+fi
+
+mkdir -p "$(dirname "$FEITO")" && touch "$FEITO"

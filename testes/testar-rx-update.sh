@@ -123,11 +123,18 @@ checa "instala o que baixou" '[ "$(versao)" = 2026.12.11 ]'
 echo "10. Pacotes reais do projeto numa raiz nova"
 R2="$T/raiz2"; mkdir -p "$R2"/var/lib/dpkg/{info,updates,triggers} "$R2/home/ark/.emulationstation"
 touch "$R2"/var/lib/dpkg/{status,available}
-printf '<?xml version="1.0"?>\n<string name="ThemeSet" value="es-theme-switch" />\n<string name="psx.governor" value="powersave" />\n' > "$R2/home/ark/.emulationstation/es_settings.cfg"
+ES_ORIGINAL='<?xml version="1.0"?>
+<string name="ThemeSet" value="es-theme-switch" />
+<string name="CollectionSystemsAuto" value="favorites" />
+<string name="psx.governor" value="powersave" />'
+echo "$ES_ORIGINAL" > "$R2/home/ark/.emulationstation/es_settings.cfg"
+RA2="$R2/home/ark/.config/retroarch"; mkdir -p "$RA2/config/Snes9x"
+printf 'video_driver = "gl"\nsavestate_auto_save = "false"\nsavestate_auto_load = "false"\n' > "$RA2/retroarch.cfg"
+echo '#reference "meu-filtro.glslp"' > "$RA2/config/Snes9x/snes.glslp"     # filtro salvo pelo usuário
 "$PROJ/ferramentas/gerar-atualizacao.sh" 2026.12.30 >/dev/null
 R2X() { RX_RAIZ="$R2" RX_DPKG_OPCOES="--root=$R2 --force-not-root --force-bad-path --log=$T/dpkg2.log" RX_DPKGQ_OPCOES="--admindir=$R2/var/lib/dpkg" fakeroot "$PROJ/pacotes/rx-update/usr/local/bin/rx-update" "$@"; }
 R2X aplicar "$T/dist/rx-2026.12.30.rxu" >/dev/null
-checa "rx-update, rx-tema e rx-desempenho instalados" '[ "$(dpkg-query --admindir="$R2/var/lib/dpkg" -W -f="\${Package} " "rx-*")" = "rx-desempenho rx-tema rx-update " ]'
+checa "os 5 pacotes do projeto instalados" '[ "$(dpkg-query --admindir="$R2/var/lib/dpkg" -W -f="\${Package} " "rx-*")" = "rx-continuar rx-desempenho rx-filtros rx-tema rx-update " ]'
 checa "tema XMB na pasta do EmulationStation" '[ -f "$R2/usr/bin/emulationstation/themes/es-theme-xmb/theme.xml" ]'
 checa "animação de boot e serviço" '[ -f "$R2/usr/local/share/rx6h/boot.mp4" ] && [ -L "$R2/etc/systemd/system/multi-user.target.wants/rx6h-bootanim.service" ]'
 checa "serviço de ajustes no boot" '[ -L "$R2/etc/systemd/system/multi-user.target.wants/rx-ganchos.service" ]'
@@ -138,8 +145,30 @@ checa "escolha do usuário mantida (psx=powersave)" '[ "$(grep -c "psx.governor"
 checa "n64 recebeu performance" 'grep -q "n64.governor\" value=\"performance" "$CFG"'
 checa "nes recebeu ondemand" 'grep -q "nes.governor\" value=\"ondemand" "$CFG"'
 checa "rodar duas vezes não duplica" '[ "$(grep -c "n64.governor" "$CFG")" = 1 ]'
-checa "cópia do original guardada" 'cmp -s <(printf "<?xml version=\"1.0\"?>\n<string name=\"ThemeSet\" value=\"es-theme-switch\" />\n<string name=\"psx.governor\" value=\"powersave\" />\n") "$CFG.rx-original"'
+checa "cópia do original guardada" 'cmp -s <(echo "$ES_ORIGINAL") "$CFG.rx-original"'
 checa "tema escolhido não foi trocado" 'grep -q "ThemeSet\" value=\"es-theme-switch" "$CFG"'
+
+echo "11. Filtros de tela"
+G="$RA2/config/Gambatte/gb.glslp"
+checa "GB no Gambatte ganhou grade de LCD" 'head -1 "$G" | grep -qx "# rx-filtros" && grep -q "handheld/zfast-lcd.glslp" "$G"'
+checa "SNES no Snes9x 2005 ganhou linhas de TV" 'grep -q "crt/zfast-crt.glslp" "$RA2/config/Snes9x 2005/snes.glslp"'
+checa "filtro do usuário no Snes9x mantido" '[ "$(cat "$RA2/config/Snes9x/snes.glslp")" = "#reference \"meu-filtro.glslp\"" ]'
+checa "PS1 sem filtro" '! ls "$RA2"/config/PCSX* >/dev/null 2>&1'
+mkdir -p "$R2/home/ark/.config/rx"; touch "$R2/home/ark/.config/rx/filtros-desligados"
+RX_RAIZ="$R2" fakeroot "$R2/usr/share/rx-update/ganchos.d/30-filtros"
+checa "desligar remove os nossos" '[ ! -e "$G" ] && [ ! -e "$RA2/config/Snes9x 2005/snes.glslp" ]'
+checa "desligar mantém o do usuário" '[ -f "$RA2/config/Snes9x/snes.glslp" ]'
+rm "$R2/home/ark/.config/rx/filtros-desligados"; RX_RAIZ="$R2" fakeroot "$R2/usr/share/rx-update/ganchos.d/30-filtros"
+checa "ligar de novo recria" '[ -f "$G" ]'
+
+echo "12. Continuar de onde parou"
+checa "save automático ligado" 'grep -qx "savestate_auto_save = \"true\"" "$RA2/retroarch.cfg" && grep -qx "savestate_auto_load = \"true\"" "$RA2/retroarch.cfg"'
+checa "resto do retroarch.cfg intacto" 'grep -qx "video_driver = \"gl\"" "$RA2/retroarch.cfg" && [ "$(grep -c savestate_auto_save "$RA2/retroarch.cfg")" = 1 ]'
+checa "coleção recent somada às favoritas" 'grep -q "CollectionSystemsAuto\" value=\"favorites,recent\"" "$CFG"'
+checa "abre em Jogados recentemente" 'grep -q "StartupSystem\" value=\"recent\"" "$CFG" && grep -q "StartupOnGameList\" value=\"true\"" "$CFG"'
+sed -i 's/StartupSystem" value="recent"/StartupSystem" value="snes"/; s/savestate_auto_load = "true"/savestate_auto_load = "false"/' "$CFG" "$RA2/retroarch.cfg"
+R2X ganchos >/dev/null
+checa "mudanças do usuário depois ficam valendo" 'grep -q "StartupSystem\" value=\"snes\"" "$CFG" && grep -qx "savestate_auto_load = \"false\"" "$RA2/retroarch.cfg"'
 
 echo
 [ $falhas -eq 0 ] && echo "Todos os testes passaram." || { echo "$falhas falha(s)."; exit 1; }
